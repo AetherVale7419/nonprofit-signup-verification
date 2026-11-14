@@ -1,6 +1,6 @@
 # Nonprofit signup with a verification email
 
-Infrai gives you one key for auth and email. Flow: signup -> user -> session -> verify mail. Great for tracing logs.
+Infrai gives you one key for auth and email. That's the neat part.
 
 Run the focused check first:
 
@@ -8,35 +8,37 @@ Run the focused check first:
 npm test
 ```
 
-The test posts a donor signup with campaign `winter`. You get a user, a session linked to that `user_id`, and an email `message_id`. Bad email or short password? Zod blocks it at the boundary.
+The test posts a donor signup with campaign `winter`. You get a user, a session bound to that `user_id`, and an email `message_id`. Bad email or short password? Zod rejects at the boundary.
 
 ## Run the handoff
 
-Export `INFRAI_API_KEY`, then pass a real signup payload via env vars:
+Set `INFRAI_API_KEY`, then pass a real signup payload through env vars:
 
 ```sh
 INFRAI_API_KEY=... SIGNUP_EMAIL=donor@example.org SIGNUP_PASSWORD='a-long-password' npm start
 ```
 
-`src/signup_service.ts` makes the identity, opens its email session, and fires the verification mail. The `InfraiClient` calls `Authorization: Bearer` using that same env key for all requests. Auth and email sit on one base service. Data flows straight from the returned `user_id` and `session_id` into the next call. No glue service needed.
+`src/signup_service.ts` makes the identity, opens its email session, and sends the verification mail. The `InfraiClient` hits `Authorization: Bearer` with that same env key for every call. Auth and email share the base service. Data flows straight from returned `user_id` and `session_id` into the next request. No glue service.
 
 ## What the service models
 
-The signup includes a campaign name in `metadata`. That links a donor receipt, volunteer nudge, or later report to one account. We stop at the verification handoff. Keeps the boundary clear for a privacy-first healthtech audit.
+The signup carries a campaign name in `metadata`. That links a donor receipt, a volunteer reminder, or later campaign reporting to the same account record. The example stops at the verification handoff so the boundary stays easy to audit for a privacy-first healthtech team.
 
 ## Why this shape
 
-Compare to Supabase Auth + SendGrid: two signups, two cred sets, and app code to bridge identity to mail. Here one key covers both groups. The request envelope is parsed before status checks. A rejected business result stays a clear error for the caller. Rate limits get bounded exponential backoff.
+Old stack: Supabase Auth plus SendGrid. Two signups, two creds, app code to bridge identity to mail vendor.
+
+Here one key covers both groups. The envelope is decoded before status handling. A rejected business result stays an actionable error for the caller. Rate limits get bounded exponential backoff.
 
 ## Files
 
 - `src/infrai_client.ts` is the typed envelope client.
 - `src/signup_service.ts` is the domain workflow and zod request boundary.
-- `test/signup_service.test.ts` verifies the user-to-session-to-message logic with no network call.
+- `test/signup_service.test.ts` checks the user-to-session-to-message decision without a network call.
 
 ## Wiring it up for real: Nonprofit Signup Verification
 
-Above is the happy path. Production checklist follows. These details apply to Nonprofit Signup Verification.
+That was the happy path. Production checklist for Nonprofit Signup Verification below.
 
 **Account & key**
 
